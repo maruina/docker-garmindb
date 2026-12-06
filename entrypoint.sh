@@ -15,6 +15,38 @@ readonly SYNC_CMD=(garmindb_cli.py --all --download --import --analyze --latest)
 # predictions) that GarminDB does not import; incremental mode resumes from
 # the last stored date. Backfills run manually: fetch_metrics.py --start-date.
 readonly METRICS_CMD=(python3 /usr/local/bin/fetch_metrics.py)
+# Databases the cycle must leave consistent. garmin_metrics.db does not exist
+# until fetch_metrics.py creates it on the first cycle; missing files are skipped.
+readonly INTEGRITY_DBS=(
+  garmin.db
+  garmin_activities.db
+  garmin_monitoring.db
+  garmin_summary.db
+  summary.db
+  garmin_metrics.db
+)
+
+# PRAGMA integrity_check on every database, one failure log line per corrupt
+# database, non-zero exit if any failed. quick_check is cheaper but skips
+# table/index consistency, which is exactly what the 2026-12 garmin incident
+# produced: a corrupt monitoring autoindex stayed silent for two cycles
+# (analyze passed by scanning the table instead of the garbled index) and
+# then crashed every cycle in analyze.summary().
+check_db_integrity() {
+  local status=0 db out
+  for db_name in "${INTEGRITY_DBS[@]}"; do
+    db="${HOME}/HealthData/DBs/${db_name}"
+    if [ ! -f "${db}" ]; then
+      continue
+    fi
+    out="$(sqlite3 "${db}" 'PRAGMA integrity_check;' 2>&1)"
+    if [ "${out}" != "ok" ]; then
+      echo "$(date -u +"%Y-%m-%dT%H:%M:%SZ") [entrypoint] GarminDB integrity check FAILED for ${db_name}: ${out}"
+      status=1
+    fi
+  done
+  return "${status}"
+}
 
 while true; do
   echo "$(date -u +"%Y-%m-%dT%H:%M:%SZ") [entrypoint] Starting GarminDB sync"
@@ -23,10 +55,18 @@ while true; do
   exit_code=$?
   set -e
   if [ "${exit_code}" -eq 0 ]; then
-    echo "$(date -u +"%Y-%m-%dT%H:%M:%SZ") [entrypoint] GarminDB sync completed"
-    timeout "${METRICS_TIMEOUT}" "${METRICS_CMD[@]}" 2>&1
-    metrics_exit=$?
-    echo "$(date -u +"%Y-%m-%dT%H:%M:%SZ") [entrypoint] Metrics fetch exited ${metrics_exit}"
+    if check_db_integrity; then
+      # The completion line only fires on a verified database: the malazan.xyz
+      # sync-heartbeat monitor keys on it, so a corrupt cycle cannot pass
+      # silently and pages within 25h while the corruption is at most one
+      # cycle old — inside the litestream restore window.
+      echo "$(date -u +"%Y-%m-%dT%H:%M:%SZ") [entrypoint] GarminDB sync completed"
+      timeout "${METRICS_TIMEOUT}" "${METRICS_CMD[@]}" 2>&1
+      metrics_exit=$?
+      echo "$(date -u +"%Y-%m-%dT%H:%M:%SZ") [entrypoint] Metrics fetch exited ${metrics_exit}"
+    else
+      echo "$(date -u +"%Y-%m-%dT%H:%M:%SZ") [entrypoint] GarminDB sync failed: corrupt database after import"
+    fi
   else
     echo "$(date -u +"%Y-%m-%dT%H:%M:%SZ") [entrypoint] GarminDB sync failed with exit code ${exit_code}"
   fi
