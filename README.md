@@ -81,4 +81,4 @@ Only the Docker image is released (no Helm chart).
 
 ## Sync cadence
 
-The entrypoint runs one sync cycle per loop iteration and sleeps `SLEEP_SECONDS` (~24h) between cycles. The deployed consumer (the `garmin-sqlite` app in `maruina/malazan.xyz`) monitors sync freshness via a Datadog heartbeat monitor that expects a completion log line per cycle; see that repo's DR runbook for login and recovery procedures.
+The entrypoint runs one sync cycle per loop iteration and sleeps `SLEEP_SECONDS` (~24h) between cycles. After a successful sync it runs `PRAGMA integrity_check` on every database and only then emits the completion log line; a corrupt database fails the cycle (distinct `GarminDB integrity check FAILED for <db>` lines) and skips the metrics fetch. The deployed consumer (the `garmin-sqlite` app in `maruina/malazan.xyz`) monitors sync freshness via a Datadog heartbeat monitor that expects a completion log line per cycle; see that repo's DR runbook for login and recovery procedures.
