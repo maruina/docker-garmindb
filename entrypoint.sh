@@ -9,7 +9,8 @@ set -euo pipefail
 readonly SYNC_TIMEOUT="${SYNC_TIMEOUT:-3600}"
 readonly METRICS_TIMEOUT="${METRICS_TIMEOUT:-1800}"
 readonly SLEEP_SECONDS="${SLEEP_SECONDS:-86400}"
-# --simple-output is a 4.x CLI flag; the current pin (3.9.0) errors on it
+# --simple-output is a 4.x CLI flag; the 4.0.1 pin accepts it if ASCII log
+# noise becomes a problem
 readonly SYNC_CMD=(garmindb_cli.py --all --download --import --analyze --latest)
 # Endpoint-only metrics (training status/ACWR, training readiness, race
 # predictions) that GarminDB does not import; incremental mode resumes from

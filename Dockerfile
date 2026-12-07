@@ -1,10 +1,9 @@
 FROM python@sha256:df3f05ff4d74833f52146edd195c8f7913581b57796a820fb7e373457ace9bad
 
-# garmindb 3.9.0 — the newest PyPI release whose dependency tree resolves.
-# 4.0.0 (PyPI, 2026-09-16) pins fitfile>=2.0.0 and idbutils>=1.3.0, versions
-# never published to PyPI or GitHub; upstream develop still requires them.
-# deliberate: 3.9.0 rather than latest 4.0.0 — upgrade when upstream publishes
-# the missing fitfile/idbutils versions. Renovate
+# garmindb 4.0.1 — upstream published fitfile 2.0.0 and idbutils 1.3.0, so the
+# dependency tree resolves again. v4.0.1 is a schema-breaking release: the
+# first run after upgrading requires garmindb_cli.py --rebuild_db against the
+# existing databases before the normal sync cycle works. Renovate
 # tracks the pip pin through the pypi datasource (see renovate.json) and
 # rewrites the base-image digest pin (see the tag@digest form above).
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -16,10 +15,9 @@ RUN apt-get update && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-# deliberate: fitfile/idbutils pinned to 1.2.0 — garmindb 3.9.0 leaves them
-# unpinned and fitfile 2.0.0 (released to PyPI after this pin was made) breaks
-# the import path; upgrade together with garmindb 4.0.
-RUN pip install --no-cache-dir "garmindb==3.9.0" "fitfile==1.2.0" "idbutils==1.2.0"
+# garmindb declares fitfile>=2.0.0 and idbutils>=1.3.0 rather than exact pins;
+# pin the minimums so the dependency tree stays reproducible across builds.
+RUN pip install --no-cache-dir "garmindb==4.0.1" "fitfile==2.0.0" "idbutils==1.3.0"
 
 ENV HOME=/local-databases \
     PYTHONUNBUFFERED=1
