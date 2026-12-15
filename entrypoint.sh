@@ -18,12 +18,16 @@ readonly SYNC_CMD=(garmindb_cli.py --all --download --import --analyze --latest)
 readonly METRICS_CMD=(python3 /usr/local/bin/fetch_metrics.py)
 # Databases the cycle must leave consistent. garmin_metrics.db does not exist
 # until fetch_metrics.py creates it on the first cycle; missing files are skipped.
+# sleep.db and hrv.db exist since the garmindb 4.0.1 move (the 3.x schema
+# kept sleep tables in garmin.db and HRV in garmin_monitoring.db).
 readonly INTEGRITY_DBS=(
   garmin.db
   garmin_activities.db
   garmin_monitoring.db
   garmin_summary.db
   summary.db
+  sleep.db
+  hrv.db
   garmin_metrics.db
 )
 
