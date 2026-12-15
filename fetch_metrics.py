@@ -139,14 +139,23 @@ def fetch_training_status(con, garmin, start, end):
         except Exception as exc:  # per-date tolerance: log and continue
             LOG.warning("training_status %s failed: %s", iso, exc)
             continue
-        devices = payload.get("mostRecentTrainingStatus", {}).get(
-            "latestTrainingStatusData", {}
+        if not isinstance(payload, dict):
+            # dates without data can come back as a bare null, not a dict
+            LOG.warning("training_status %s returned %s; skipping", iso, type(payload).__name__)
+            continue
+        # Garmin serves these keys present-but-null on some dates, so a
+        # `.get(key, {})` default never applies; 2026-12-15 incident: the
+        # null crashed every cycle until the pod restart bound was hit.
+        devices = (
+            (payload.get("mostRecentTrainingStatus") or {})
+            .get("latestTrainingStatusData", {})
+            or {}
         )
         row = (None, None, None, None, None)
         for _device, entry in devices.items():
             load = entry.get("acuteTrainingLoadDTO") or {}
-            vo2max = (payload.get("mostRecentVO2Max") or {}).get(
-                "generic", {}
+            vo2max = (
+                (payload.get("mostRecentVO2Max") or {}).get("generic") or {}
             ).get("vo2MaxPreciseValue")
             row = (
                 entry.get("trainingStatusFeedbackPhrase"),
@@ -220,8 +229,8 @@ def fetch_lactate_threshold(con, garmin):
     reliable field.
     """
     payload = (garmin.get_lactate_threshold() or {}).get(
-        "speed_and_heart_rate", {}
-    )
+        "speed_and_heart_rate"
+    ) or {}
     day = (payload.get("calendarDate") or "")[:10]
     if not day:
         return 0
@@ -247,8 +256,8 @@ def fetch_body_composition(con, garmin, start, end):
         except Exception as exc:
             LOG.warning("body_composition %s failed: %s", iso, exc)
             continue
-        for sample in payload.get("dateWeightList", []):
-            if sample.get("calendarDate", "")[:10] != iso:
+        for sample in payload.get("dateWeightList") or []:
+            if (sample.get("calendarDate") or "")[:10] != iso:
                 continue
             con.execute(
                 "INSERT OR REPLACE INTO body_composition VALUES (?, ?, ?, ?, ?)",
@@ -298,7 +307,7 @@ def fetch_score(con, garmin, start, end, kind):
         if payload is None:
             chunk_start = chunk_end + datetime.timedelta(days=1)
             continue
-        group_map = payload.get("groupMap", {}) if isinstance(payload, dict) else {}
+        group_map = (payload.get("groupMap") or {}) if isinstance(payload, dict) else {}
         for day, entry in group_map.items():
             if not isinstance(entry, dict):
                 continue
