@@ -1,4 +1,4 @@
-FROM python@sha256:d7b6a37ac99f6b70421289ab39653d5afa3442dbf8da38fe9da1faed005561d8
+FROM python@sha256:df4a11766eb1fc814c2c6ee97f40f2b1344721187b8ba625cd4339577823c1c3
 
 # garmindb 4.0.1 — upstream published fitfile 2.0.0 and idbutils 1.3.0, so the
 # dependency tree resolves again. v4.0.1 is a schema-breaking release: the
