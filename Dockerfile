@@ -17,7 +17,7 @@ RUN apt-get update && \
 
 # garmindb declares fitfile>=2.0.0 and idbutils>=1.3.0 rather than exact pins;
 # pin the minimums so the dependency tree stays reproducible across builds.
-RUN pip install --no-cache-dir "garmindb==4.0.1" "fitfile==2.0.0" "idbutils==1.3.0"
+RUN pip install --no-cache-dir "garmindb==4.0.2" "fitfile==2.0.0" "idbutils==1.3.0"
 
 ENV HOME=/local-databases \
     PYTHONUNBUFFERED=1
